@@ -1,0 +1,53 @@
+# ============================================================
+# SOC Investigation Simulation — Python Dependencies
+# Install with: pip install -r requirements.txt
+# Python 3.11+ required.
+# ============================================================
+
+# --- Nmap / Recon ---
+python-nmap==0.7.1          # Python wrapper around the nmap binary
+python-libnmap==0.7.3       # Async nmap + XML parser (used for structured output)
+
+# --- Metasploit RPC ---
+pymetasploit3==1.0.3        # Python client for the Metasploit RPC API (msfrpcd)
+
+# --- Packet Analysis ---
+pyshark==0.6                # Python wrapper around tshark for PCAP parsing
+scapy==2.5.0                # Low-level packet crafting and parsing
+
+# --- ELK / Elasticsearch ---
+elasticsearch==8.13.0       # Official Python client for Elasticsearch 8.x
+elasticsearch-dsl==8.9.0    # High-level DSL for building ES queries
+
+# --- Sigma Rule Processing ---
+sigma-cli==1.0.1            # Sigma rule validation and conversion CLI
+pysigma==0.11.1             # Python library for programmatic Sigma rule handling
+pysigma-backend-elasticsearch==1.1.3  # Translates Sigma → ELK KQL/Lucene
+pysigma-backend-splunk==1.1.0         # Translates Sigma → Splunk SPL
+
+# --- STIX / Threat Intel ---
+stix2==3.0.1                # Python library for building STIX 2.1 bundles
+taxii2-client==2.3.0        # TAXII 2.1 client for sharing STIX bundles
+
+# --- Reporting ---
+Jinja2==3.1.4               # Template engine for Markdown/HTML report generation
+WeasyPrint==62.3            # Converts HTML/CSS → PDF (for executive reports)
+markdown==3.6               # Markdown → HTML for report templates
+Pygments==2.18.0            # Syntax highlighting in HTML reports
+
+# --- Dashboard ---
+streamlit==1.37.0           # Live demo dashboard framework
+plotly==5.22.0              # Interactive charts for the Streamlit dashboard
+pandas==2.2.2               # DataFrame support for timeline and alert tables
+
+# --- Jupyter ---
+jupyter==1.0.0              # Threat hunting notebook
+ipywidgets==8.1.3           # Interactive widgets in the notebook
+
+# --- Utilities ---
+python-dotenv==1.0.1        # Loads .env into os.environ at runtime
+requests==2.32.3            # HTTP client for VirusTotal/AbuseIPDB enrichment
+rich==13.7.1                # Pretty CLI output + progress bars in run.py
+pydantic==2.7.4             # Data validation for event schemas
+loguru==0.7.2               # Structured logging across all modules
+tenacity==8.3.0             # Retry logic for flaky RPC/API calls

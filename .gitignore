@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+*.egg
+
+# Environment
+.env
+
+# Generated outputs — checked in manually for portfolio demos only
+reporting/output/*.pdf
+detection/capture/evidence/*.pcap
+timeline/output/
+evidence_*.zip
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker volumes (bind mounts only, not tracked)
+lab/siem/elasticsearch/data/
+lab/siem/logstash/data/
