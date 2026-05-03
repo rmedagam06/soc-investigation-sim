@@ -1,0 +1,174 @@
+# ============================================================
+# SOC Investigation Simulation — Docker Compose Lab
+#
+# Spins up a fully isolated 4-container lab environment:
+#
+#   attacker  — Kali-based image with Nmap + Metasploit
+#   target    — Intentionally vulnerable Ubuntu 22.04
+#   siem      — ELK Stack (Elasticsearch + Logstash + Kibana)
+#   ids       — Suricata IDS + Zeek NSM in bridge mode
+#
+# Networks:
+#   attack_net     (172.20.0.0/24) — attacker ↔ target ↔ ids
+#   monitoring_net (172.21.0.0/24) — siem ↔ ids ↔ filebeat (on target)
+#
+# Usage:
+#   docker compose up -d          # start all containers
+#   docker compose logs -f siem   # stream SIEM logs
+#   docker compose down -v        # destroy everything including volumes
+# ============================================================
+
+version: "3.9"
+
+services:
+
+  # ----------------------------------------------------------
+  # ATTACKER
+  # Kali Linux with Nmap, Metasploit, and Python attack modules.
+  # msfrpcd is started at container boot so pymetasploit3 can
+  # connect over localhost:55553 from within the container.
+  # ----------------------------------------------------------
+  attacker:
+    build:
+      context: ./lab/attacker
+      dockerfile: Dockerfile
+    container_name: soc_attacker
+    hostname: attacker
+    environment:
+      - MSF_RPC_PASS=${MSF_RPC_PASS:-changeme_msf}
+    volumes:
+      # Mount the entire project so attack scripts run inside the container.
+      - .:/opt/soc-sim
+      - attacker_msf_data:/root/.msf4
+    networks:
+      attack_net:
+        ipv4_address: 172.20.0.5
+    cap_add:
+      # NET_ADMIN is required for raw socket operations (nmap -sS SYN scans).
+      - NET_ADMIN
+      - NET_RAW
+    stdin_open: true
+    tty: true
+    depends_on:
+      - target
+
+  # ----------------------------------------------------------
+  # TARGET
+  # Intentionally vulnerable Ubuntu 22.04.
+  # Services installed: vsftpd 2.3.4 (CVE-2011-2523 backdoor),
+  # Apache 2.4.49 (path traversal CVE-2021-41773), OpenSSH with
+  # weak password (user: victim / pass: password123), Samba.
+  # Filebeat ships /var/log/auth.log and service logs to the SIEM.
+  # ----------------------------------------------------------
+  target:
+    build:
+      context: ./lab/target
+      dockerfile: Dockerfile
+    container_name: soc_target
+    hostname: target
+    environment:
+      - ELASTIC_URL=http://172.21.0.10:9200
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD:-changeme_elk}
+    networks:
+      attack_net:
+        ipv4_address: 172.20.0.10
+      monitoring_net:
+        ipv4_address: 172.21.0.20
+    cap_add:
+      - NET_ADMIN
+    # Expose ports for recruiter visibility — these are accessible on the host.
+    ports:
+      - "2221:22"     # SSH (mapped to 2221 to avoid host conflict)
+      - "8080:80"     # Apache HTTP
+      - "2121:21"     # vsftpd FTP
+
+  # ----------------------------------------------------------
+  # SIEM — ELK Stack
+  # Single container running Elasticsearch 8.x + Logstash + Kibana.
+  # In production you would separate these; we combine for lab simplicity.
+  # Kibana UI: http://localhost:5601   (user: elastic, pass: from .env)
+  # ----------------------------------------------------------
+  siem:
+    image: sebp/elk:8.13.0
+    container_name: soc_siem
+    hostname: siem
+    environment:
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD:-changeme_elk}
+      - KIBANA_SYSTEM_PASSWORD=${KIBANA_PASSWORD:-changeme_elk}
+      - ES_HEAP_SIZE=1g
+    volumes:
+      - ./lab/siem/logstash/pipelines:/etc/logstash/conf.d:ro
+      - ./lab/siem/elasticsearch:/usr/share/elasticsearch/config/custom:ro
+      - elk_data:/var/lib/elasticsearch
+    networks:
+      monitoring_net:
+        ipv4_address: 172.21.0.10
+    ports:
+      - "9200:9200"   # Elasticsearch REST API
+      - "5601:5601"   # Kibana UI
+      - "5044:5044"   # Logstash Beats input
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    mem_limit: 3g
+
+  # ----------------------------------------------------------
+  # IDS — Suricata + Zeek
+  # Runs in bridge mode, sniffing traffic on attack_net.
+  # Suricata generates EVE JSON alerts; Zeek writes conn/dns/http logs.
+  # Both write to /var/log/ids/, which Filebeat ships to the SIEM.
+  # ----------------------------------------------------------
+  ids:
+    build:
+      context: ./lab/ids
+      dockerfile: Dockerfile
+    container_name: soc_ids
+    hostname: ids
+    environment:
+      - ELASTIC_URL=http://172.21.0.10:9200
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD:-changeme_elk}
+    volumes:
+      - ./lab/ids/suricata/rules:/etc/suricata/rules/custom:ro
+      - ./lab/ids/zeek/scripts:/usr/share/zeek/site/custom:ro
+      - ids_logs:/var/log/ids
+    networks:
+      attack_net:
+        ipv4_address: 172.20.0.254   # On attack_net to mirror traffic
+      monitoring_net:
+        ipv4_address: 172.21.0.30    # On monitoring_net to reach SIEM
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_NICE       # Zeek uses AF_PACKET for high-perf capture
+    depends_on:
+      - siem
+
+
+# ----------------------------------------------------------
+# Networks
+# attack_net:     Isolated lab network. Only attacker, target, ids.
+# monitoring_net: Management plane. siem, ids, and target's filebeat.
+# ----------------------------------------------------------
+networks:
+  attack_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
+  monitoring_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.21.0.0/24
+
+
+# ----------------------------------------------------------
+# Volumes
+# Persistent data survives container restarts.
+# Use `docker compose down -v` to wipe everything for a fresh run.
+# ----------------------------------------------------------
+volumes:
+  elk_data:
+  ids_logs:
+  attacker_msf_data:
