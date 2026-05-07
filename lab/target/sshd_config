@@ -1,0 +1,11 @@
+# SSH configuration — intentionally permissive for lab demonstration.
+# PasswordAuthentication YES allows weak-credential attacks (T1078).
+Port 22
+PermitRootLogin no
+PasswordAuthentication yes
+ChallengeResponseAuthentication no
+UsePAM yes
+X11Forwarding no
+PrintMotd yes
+AcceptEnv LANG LC_*
+Subsystem sftp /usr/lib/openssh/sftp-server
