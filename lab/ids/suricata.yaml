@@ -1,0 +1,71 @@
+%YAML 1.1
+---
+# ============================================================
+# Suricata Configuration — SOC Investigation Lab
+# Key settings are annotated to explain their SOC relevance.
+# ============================================================
+
+vars:
+  address-groups:
+    # HOME_NET: the network we are defending (the target subnet)
+    HOME_NET: "[172.20.0.0/24]"
+    # EXTERNAL_NET: everything that is not home — the attacker's subnet here
+    EXTERNAL_NET: "!$HOME_NET"
+  port-groups:
+    HTTP_PORTS: "80"
+    SHELLCODE_PORTS: "!80"
+    FTP_PORTS: "21"
+
+# --- Output: EVE JSON ---
+# EVE (Extensible Event Format) is Suricata's primary output.
+# It writes all alerts, flow records, HTTP logs, DNS logs, etc.
+# to a single JSON file that Logstash can easily ingest.
+outputs:
+  - eve-log:
+      enabled: yes
+      filetype: regular
+      filename: /var/log/ids/suricata/eve.json
+      types:
+        - alert:
+            payload: yes         # Include raw payload bytes (base64) in alerts
+            payload-buffer-size: 4kb
+            metadata: yes
+        - http:
+            extended: yes        # Full HTTP request/response details
+        - dns:
+            query: yes
+            answer: yes
+        - tls:
+            extended: yes
+        - files:
+            force-magic: yes
+        - flow
+
+# --- Rules ---
+rule-files:
+  # Emerging Threats Open ruleset (downloaded at build time)
+  - /var/lib/suricata/rules/emerging-all.rules
+  # Our custom rules for this lab (written in Phase 8)
+  - /etc/suricata/rules/custom/*.rules
+
+# --- AF_PACKET: high-performance capture ---
+# AF_PACKET bypasses the kernel's socket layer for lower latency.
+# Required for capturing high-throughput attack traffic without drops.
+af-packet:
+  - interface: default
+    cluster-id: 99
+    cluster-type: cluster_flow
+    defrag: yes
+    use-mmap: yes
+    tpacket-v3: yes
+
+# Logging
+logging:
+  default-log-level: notice
+  outputs:
+    - console:
+        enabled: yes
+    - file:
+        enabled: yes
+        level: info
+        filename: /var/log/ids/suricata/suricata.log

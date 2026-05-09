@@ -1,0 +1,65 @@
+# ============================================================
+# Filebeat Configuration — IDS Container
+# Ships Suricata EVE JSON and Zeek logs to Elasticsearch.
+# ============================================================
+
+filebeat.inputs:
+  # Suricata EVE JSON — single file with all event types
+  - type: log
+    id: suricata-eve
+    paths:
+      - /var/log/ids/suricata/eve.json
+    json.keys_under_root: true
+    json.add_error_key: true
+    fields:
+      source_component: suricata
+    fields_under_root: true
+
+  # Zeek conn.log — network connections
+  - type: log
+    id: zeek-conn
+    paths:
+      - /var/log/ids/zeek/conn.log
+    fields:
+      source_component: zeek
+      zeek_log_type: conn
+    fields_under_root: true
+
+  # Zeek dns.log
+  - type: log
+    id: zeek-dns
+    paths:
+      - /var/log/ids/zeek/dns.log
+    fields:
+      source_component: zeek
+      zeek_log_type: dns
+    fields_under_root: true
+
+  # Zeek http.log
+  - type: log
+    id: zeek-http
+    paths:
+      - /var/log/ids/zeek/http.log
+    fields:
+      source_component: zeek
+      zeek_log_type: http
+    fields_under_root: true
+
+  # Zeek notice.log — contains port scan and anomaly alerts
+  - type: log
+    id: zeek-notice
+    paths:
+      - /var/log/ids/zeek/notice.log
+    fields:
+      source_component: zeek
+      zeek_log_type: notice
+    fields_under_root: true
+
+output.elasticsearch:
+  hosts: ["${ELASTIC_URL}"]
+  username: elastic
+  password: "${ELASTIC_PASSWORD}"
+  index: "soc-ids-%{+yyyy.MM.dd}"
+
+setup.template.name: "soc-ids"
+setup.template.pattern: "soc-ids-*"
