@@ -1,0 +1,61 @@
+# ============================================================
+# Filebeat Configuration — Target Container
+#
+# Ships host-based logs from the vulnerable target to Logstash.
+# Logstash parses and routes them to Elasticsearch (host-logs pipeline).
+#
+# Logs collected:
+#   /var/log/auth.log   — SSH logins, sudo, PAM events (T1078, T1548)
+#   /var/log/syslog     — cron additions, service events (T1053)
+#   /var/log/vsftpd.log — FTP session log (CVE-2011-2523 evidence)
+#   /var/log/apache2/*  — HTTP access/error (CVE-2021-41773 evidence)
+# ============================================================
+
+filebeat.inputs:
+  - type: log
+    id: auth-log
+    paths:
+      - /var/log/auth.log
+    fields:
+      log_source_file: auth.log
+    fields_under_root: true
+
+  - type: log
+    id: syslog
+    paths:
+      - /var/log/syslog
+    fields:
+      log_source_file: syslog
+    fields_under_root: true
+
+  - type: log
+    id: vsftpd-log
+    paths:
+      - /var/log/vsftpd.log
+    fields:
+      log_source_file: vsftpd.log
+    fields_under_root: true
+
+  - type: log
+    id: apache-access
+    paths:
+      - /var/log/apache2/access.log
+    fields:
+      log_source_file: apache_access.log
+    fields_under_root: true
+
+  - type: log
+    id: apache-error
+    paths:
+      - /var/log/apache2/error.log
+    fields:
+      log_source_file: apache_error.log
+    fields_under_root: true
+
+# Send to Logstash rather than directly to Elasticsearch.
+# Logstash applies grok parsing and field enrichment before indexing.
+output.logstash:
+  hosts: ["172.21.0.10:5044"]
+
+# Filebeat tags help Logstash route to the correct pipeline.
+tags: ["host_log", "target_container"]

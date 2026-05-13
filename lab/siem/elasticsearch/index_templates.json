@@ -1,0 +1,112 @@
+{
+  "_comment": "Elasticsearch index templates for the SOC Investigation Lab. Apply with: PUT /_index_template/<name>. The mappings ensure correct field types for Kibana — keyword fields are filterable, date fields are sortable, integer fields are aggregatable.",
+
+  "soc_host_logs_template": {
+    "index_patterns": ["soc-host-logs-*"],
+    "template": {
+      "settings": {
+        "number_of_shards": 1,
+        "number_of_replicas": 0,
+        "index.lifecycle.name": "soc-7day-ilm"
+      },
+      "mappings": {
+        "properties": {
+          "@timestamp":    { "type": "date" },
+          "data_source":   { "type": "keyword" },
+          "log_category":  { "type": "keyword" },
+          "src_ip":        { "type": "ip" },
+          "target_user":   { "type": "keyword" },
+          "auth_method":   { "type": "keyword" },
+          "sudo_user":     { "type": "keyword" },
+          "command":       { "type": "text", "fields": { "keyword": { "type": "keyword" } } },
+          "cron_user":     { "type": "keyword" },
+          "cron_command":  { "type": "text" },
+          "ftp_user":      { "type": "keyword" },
+          "ftp_event":     { "type": "text" },
+          "message":       { "type": "text" }
+        }
+      }
+    }
+  },
+
+  "soc_suricata_template": {
+    "index_patterns": ["soc-suricata-*"],
+    "template": {
+      "settings": {
+        "number_of_shards": 1,
+        "number_of_replicas": 0
+      },
+      "mappings": {
+        "properties": {
+          "@timestamp":      { "type": "date" },
+          "data_source":     { "type": "keyword" },
+          "src_ip":          { "type": "ip" },
+          "dest_ip":         { "type": "ip" },
+          "src_port":        { "type": "integer" },
+          "dest_port":       { "type": "integer" },
+          "network_protocol":{ "type": "keyword" },
+          "alert_signature": { "type": "text", "fields": { "keyword": { "type": "keyword" } } },
+          "alert_category":  { "type": "keyword" },
+          "alert_severity_int": { "type": "integer" },
+          "severity_label":  { "type": "keyword" }
+        }
+      }
+    }
+  },
+
+  "soc_zeek_template": {
+    "index_patterns": ["soc-zeek-*"],
+    "template": {
+      "settings": {
+        "number_of_shards": 1,
+        "number_of_replicas": 0
+      },
+      "mappings": {
+        "properties": {
+          "@timestamp":   { "type": "date" },
+          "data_source":  { "type": "keyword" },
+          "log_type":     { "type": "keyword" },
+          "src_ip":       { "type": "ip" },
+          "dest_ip":      { "type": "ip" },
+          "src_port":     { "type": "integer" },
+          "dest_port":    { "type": "integer" },
+          "proto":        { "type": "keyword" },
+          "service":      { "type": "keyword" },
+          "duration":     { "type": "float" },
+          "orig_bytes":   { "type": "long" },
+          "resp_bytes":   { "type": "long" },
+          "conn_state":   { "type": "keyword" },
+          "query":        { "type": "keyword" },
+          "qtype_name":   { "type": "keyword" },
+          "http_method":  { "type": "keyword" },
+          "http_uri":     { "type": "keyword" },
+          "status_code":  { "type": "integer" },
+          "user_agent":   { "type": "keyword" }
+        }
+      }
+    }
+  },
+
+  "soc_attack_events_template": {
+    "index_patterns": ["soc-attack-events-*"],
+    "template": {
+      "settings": {
+        "number_of_shards": 1,
+        "number_of_replicas": 0
+      },
+      "mappings": {
+        "properties": {
+          "@timestamp":    { "type": "date" },
+          "data_source":   { "type": "keyword" },
+          "technique_id":  { "type": "keyword" },
+          "tactic":        { "type": "keyword" },
+          "attack_phase":  { "type": "keyword" },
+          "attack_outcome":{ "type": "keyword" },
+          "target_ip":     { "type": "ip" },
+          "msf_module":    { "type": "keyword" },
+          "description":   { "type": "text" }
+        }
+      }
+    }
+  }
+}
