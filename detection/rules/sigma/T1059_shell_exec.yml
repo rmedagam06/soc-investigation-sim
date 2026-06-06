@@ -1,0 +1,53 @@
+title: Suspicious Shell Spawned from Non-Interactive Parent
+id: a1b2c3d4-0003-4000-a000-000000000003
+status: stable
+description: |
+    Detects bash or sh being spawned from an unusual parent process — a common
+    indicator of command injection or reverse shell execution.
+
+    In this lab: After vsftpd is exploited, a bash shell is spawned by the
+    vsftpd daemon process. vsftpd should NEVER spawn a bash shell. This
+    process lineage anomaly is visible in audit logs or process accounting.
+
+    More broadly, web shells, PHP-based RCE, and deserialization attacks all
+    produce the same pattern: a shell spawned by a non-terminal parent
+    (Apache, Tomcat, Python, etc.).
+
+    False positive considerations:
+    - Deployment scripts that SSH in and run shell commands (expected lineage)
+    - systemd service scripts that exec shells (typically predictable paths)
+    - Adjust the parent process exclusion list for your environment.
+
+author: SOC Simulation Lab
+date: 2026-07-27
+tags:
+    - attack.execution
+    - attack.t1059.004
+logsource:
+    product: linux
+    service: auditd
+detection:
+    shell_spawn:
+        type: EXECVE
+        exe:
+            - '/bin/bash'
+            - '/bin/sh'
+            - '/bin/dash'
+    non_interactive_parent:
+        type: EXECVE
+        ppid|not_contains:
+            - 'sshd'
+            - 'login'
+            - 'su'
+            - 'sudo'
+            - 'bash'    # Interactive shell starting a subshell is normal
+    condition: shell_spawn and non_interactive_parent
+falsepositives:
+    - Legitimate deployment automation
+    - systemd service start-up scripts
+level: high
+fields:
+    - exe
+    - ppid
+    - uid
+    - timestamp

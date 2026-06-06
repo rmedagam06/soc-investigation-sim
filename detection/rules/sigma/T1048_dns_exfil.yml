@@ -1,0 +1,60 @@
+title: DNS-Based Data Exfiltration (T1048.003)
+id: a1b2c3d4-0006-4000-a000-000000000006
+status: stable
+description: |
+    Detects DNS-based data exfiltration — encoding data in DNS query subdomains
+    and sending it to an attacker-controlled resolver. Also known as DNS tunneling.
+
+    How DNS tunneling works:
+    1. Attacker encodes data as base64: "secret_data" → "c2VjcmV0X2RhdGE="
+    2. Encodes in DNS subdomains: "c2VjcmV0X2RhdGE.attacker.lab"
+    3. Client resolves the domain — the query reaches the attacker's DNS server
+    4. Attacker's server logs the query and decodes the data
+
+    Detection signals:
+    - DNS queries with labels > 50 chars (base64 chunks are long)
+    - High volume of DNS queries to a single resolver in a short window
+    - DNS queries to a domain with no MX/A record history (new domain)
+    - query type TXT (often used in DNS tunneling tools like iodine, dnscat2)
+
+    In this lab: exfiltration.py generates queries like:
+      c2Vuc2l0aXZlX2RhdGFfbGluZV8x.exfil.attacker.lab (54 chars)
+
+    False positive considerations:
+    - Long DNS labels used by some CDN providers (Cloudflare, Akamai)
+    - Certificate validation queries (ACME protocol)
+    - Adjust the label length threshold (50) based on your observed baseline.
+
+author: SOC Simulation Lab
+date: 2026-07-27
+tags:
+    - attack.exfiltration
+    - attack.t1048.003
+logsource:
+    category: dns
+    product: zeek
+detection:
+    long_query:
+        zeek_log_type: dns
+        query|re: '.{50,}'          # Query name > 50 chars
+    high_volume_single_resolver:
+        # Implemented as aggregation in alert_correlator.py:
+        # count(query) by dns_server > 30 in 60s
+    condition: long_query
+falsepositives:
+    - Some CDN health-check domains
+    - ACME certificate challenge TXT records
+level: high
+fields:
+    - src_ip
+    - query
+    - qtype_name
+    - ts
+    - dns_server
+
+# Splunk SPL:
+# index=soc-zeek zeek_log_type=dns
+# | eval query_len=len(query)
+# | where query_len > 50
+# | stats count by src_ip, query
+# | sort -count

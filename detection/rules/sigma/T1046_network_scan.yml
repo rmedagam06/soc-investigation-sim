@@ -1,0 +1,54 @@
+title: Network Port Scan Detected
+id: a1b2c3d4-0001-4000-a000-000000000001
+status: stable
+description: |
+    Detects a port scan burst from a single source IP — a hallmark of the
+    Reconnaissance phase. A large number of connection attempts to different
+    ports in a short window (high distinct destination ports, many SYN-only
+    connections) is the signature of automated tools like Nmap.
+
+    In this lab, the attacker runs: nmap -sS -sV -O -p- 172.20.0.10
+    Zeek's conn.log records each connection attempt. We aggregate by src_ip
+    and count distinct dst_port values in a rolling 60-second window.
+
+    False positive considerations:
+    - Vulnerability scanners (Nessus, Qualys) in authorized scan windows
+    - Load balancer health checks (low port count, predictable pattern)
+    - Adjust the threshold (15 ports) based on your environment's baseline.
+
+author: SOC Simulation Lab
+date: 2026-07-27
+tags:
+    - attack.reconnaissance
+    - attack.t1046
+logsource:
+    category: network_connection
+    product: zeek
+detection:
+    selection:
+        zeek_log_type: conn
+        conn_state:
+            - 'S0'       # SYN sent, no response (closed port)
+            - 'REJ'      # RST received (port closed but host alive)
+    condition: selection
+    # Aggregation (implemented in alert_correlator.py + ELK query):
+    # count(dst_port) by src_ip over 60s > 15
+falsepositives:
+    - Authorized vulnerability scans
+    - Network discovery tools in permitted windows
+level: medium
+fields:
+    - src_ip
+    - dst_ip
+    - dst_port
+    - conn_state
+    - ts
+
+# ELK KQL translation (for the Kibana dashboard):
+# zeek_log_type: "conn" AND (conn_state: "S0" OR conn_state: "REJ")
+# Aggregate: unique count of dest_port by src_ip > 15 in last 60s
+
+# Splunk SPL translation (see splunk_spl/T1046_network_scan.spl):
+# index=soc-zeek zeek_log_type=conn (conn_state=S0 OR conn_state=REJ)
+# | stats dc(dest_port) as port_count by src_ip
+# | where port_count > 15

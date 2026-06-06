@@ -1,0 +1,17 @@
+| comment "T1048.003 — Exfiltration Over Alternative Protocol: DNS Tunneling"
+| comment "Sigma rule: T1048_dns_exfil.yml"
+| comment "Logic: DNS queries with labels > 50 chars = base64-encoded exfiltration data"
+
+index=soc-zeek zeek_log_type=dns
+| eval query_len=len(query)
+| where query_len > 50
+| stats count AS query_count,
+        values(query) AS sample_queries
+        BY src_ip, dest_ip
+| where query_count > 5
+| eval severity="high",
+       technique="T1048.003",
+       tactic="Exfiltration",
+       alert_name="DNS Tunneling — Excessively Long Query Labels"
+| table _time, src_ip, dest_ip, query_count, sample_queries, severity, alert_name
+| sort - query_count

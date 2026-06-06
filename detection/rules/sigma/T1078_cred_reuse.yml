@@ -1,0 +1,50 @@
+title: Valid Account Credential Reuse — SSH Lateral Movement
+id: a1b2c3d4-0009-4000-a000-000000000009
+status: stable
+description: |
+    Detects SSH login with credentials that were previously harvested from
+    the compromised host — a classic lateral movement pattern.
+
+    Scenario in this lab:
+    1. lateral_movement.py reads /etc/shadow, bash history, .env files
+    2. Harvests victim:password123
+    3. Uses Metasploit's ssh_login auxiliary to try credentials on other hosts
+    4. auth.log on other hosts shows: "Accepted password for victim from 172.20.0.5"
+
+    What makes this detectable:
+    - The SSH login comes from the attacker's IP (172.20.0.5), not a known admin IP
+    - The login may happen at an unusual time (3am, attacker's timezone)
+    - If User Entity Behavior Analytics (UEBA) is in place, the login location
+      change (from normal source → attacker IP) would trigger an anomaly alert
+
+    Detection: auth.log SSH success from an IP that previously performed
+    port scanning (correlate with T1046 scan alert from the same src_ip).
+
+author: SOC Simulation Lab
+date: 2026-07-27
+tags:
+    - attack.lateral_movement
+    - attack.t1078
+    - attack.t1021.004
+logsource:
+    product: linux
+    service: auth
+detection:
+    ssh_success:
+        log_category: authentication
+        auth_method: 'password'
+        message|contains: 'Accepted'
+    unexpected_source:
+        # Implemented in alert_correlator.py: cross-reference with scan alerts
+        # If src_ip of SSH login == src_ip of T1046 scan within same run → flag
+    condition: ssh_success
+falsepositives:
+    - Legitimate admins logging in with password auth (prefer key auth in production)
+    - Automated monitoring tools that use password auth (should be on allowlist)
+level: high
+fields:
+    - src_ip
+    - target_user
+    - auth_method
+    - event_time
+    - hostname

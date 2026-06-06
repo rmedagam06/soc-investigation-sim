@@ -1,0 +1,18 @@
+| comment "T1046 — Network Service Discovery: Detect port scan burst"
+| comment "Sigma rule: T1046_network_scan.yml"
+| comment "Logic: count distinct destination ports per source IP in 60s rolling window"
+
+index=soc-zeek zeek_log_type=conn
+    (conn_state=S0 OR conn_state=REJ)
+| bucket _time span=60s
+| stats dc(dest_port) AS distinct_ports,
+        count AS total_conns,
+        values(dest_port) AS ports_scanned
+        BY _time, src_ip, dest_ip
+| where distinct_ports > 15
+| eval severity="medium",
+       technique="T1046",
+       tactic="Discovery",
+       alert_name="Network Port Scan Detected"
+| table _time, src_ip, dest_ip, distinct_ports, total_conns, severity, alert_name
+| sort - distinct_ports

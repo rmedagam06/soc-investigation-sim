@@ -1,0 +1,50 @@
+title: SUID Binary Abuse for Privilege Escalation (GTFOBins)
+id: a1b2c3d4-0004-4000-a000-000000000004
+status: stable
+description: |
+    Detects execution of known GTFOBins binaries with the SUID bit that can
+    be abused to escalate from a low-privilege user to root.
+
+    GTFOBins (gtfobins.github.io) is a curated list of Unix binaries that
+    can be abused when given elevated privileges (SUID, sudo, capabilities).
+    In this lab, python3 was given SUID — a common misconfiguration.
+
+    The escalation command pattern is:
+      python3 -c 'import os; os.setuid(0); os.system("/bin/bash")'
+    This calls os.setuid(0) to become root, then spawns a root shell.
+
+    Detection: auditd EXECVE record showing python3 running with UID != 0
+    but spawning a process with effective UID = 0.
+
+    False positive considerations:
+    - Legitimate SUID binaries (passwd, ping, su) are excluded below.
+    - A Python process calling os.setuid() is essentially never legitimate.
+
+author: SOC Simulation Lab
+date: 2026-07-27
+tags:
+    - attack.privilege_escalation
+    - attack.t1548.001
+logsource:
+    product: linux
+    service: auditd
+detection:
+    suid_python:
+        type: EXECVE
+        exe: '/usr/bin/python3'
+        args|contains: 'os.setuid'
+    suid_generic:
+        type: SYSCALL
+        syscall: 'setuid'
+        a0: '0'                    # setuid(0) — escalate to root
+        uid|not: '0'               # Called by non-root process
+    condition: suid_python or suid_generic
+falsepositives:
+    - None expected — os.setuid(0) from non-root has no legitimate use case
+level: critical
+fields:
+    - exe
+    - uid
+    - euid
+    - args
+    - timestamp

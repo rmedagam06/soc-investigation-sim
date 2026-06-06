@@ -1,0 +1,55 @@
+title: SSH Authorized Keys File Modified
+id: a1b2c3d4-0008-4000-a000-000000000008
+status: stable
+description: |
+    Detects modifications to SSH authorized_keys files — a persistence
+    technique where an attacker adds their public key to maintain backdoor
+    SSH access without a password.
+
+    In this lab: persistence.py runs:
+      echo "ssh-rsa AAAA... attacker@lab" >> /root/.ssh/authorized_keys
+
+    This change is silent unless:
+    - File integrity monitoring (FIM) watches ~/.ssh/authorized_keys
+    - auditd monitors write access to /root/.ssh/
+    - The new key triggers an immediate SSH login from an unexpected IP
+
+    Detection: auditd OPEN/WRITE syscall on authorized_keys paths.
+
+    Why this matters in incident response:
+    Unauthorized authorized_keys entries are one of the most common persistence
+    mechanisms found during real-world incident response. They survive:
+    - Password resets
+    - Patch updates
+    - Service restarts
+    And can go undetected for months if FIM is not in place.
+
+author: SOC Simulation Lab
+date: 2026-07-27
+tags:
+    - attack.persistence
+    - attack.t1098.004
+logsource:
+    product: linux
+    service: auditd
+detection:
+    write_authorized_keys:
+        type: SYSCALL
+        syscall:
+            - 'open'
+            - 'openat'
+            - 'write'
+        path|contains:
+            - '.ssh/authorized_keys'
+            - '.ssh/authorized_keys2'
+    condition: write_authorized_keys
+falsepositives:
+    - Legitimate sysadmin adding authorized keys (should be documented in change management)
+    - Ansible/Puppet/Chef automation that manages SSH keys
+level: high
+fields:
+    - uid
+    - path
+    - syscall
+    - timestamp
+    - hostname
