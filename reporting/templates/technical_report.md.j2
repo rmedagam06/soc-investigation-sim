@@ -1,0 +1,162 @@
+# SOC Investigation — Technical Incident Report
+
+**Classification:** TLP:AMBER
+**Generated:** {{ generated_at }}
+**Analyst:** SOC Investigation Simulation (Automated)
+
+---
+
+## Table of Contents
+
+1. [Executive Summary](#executive-summary)
+2. [Attack Chain Analysis](#attack-chain-analysis)
+3. [Phase-by-Phase Timeline](#phase-by-phase-timeline)
+4. [Indicators of Compromise](#indicators-of-compromise)
+5. [Detection Coverage](#detection-coverage)
+6. [Evidence Inventory](#evidence-inventory)
+7. [Remediation Checklist](#remediation-checklist)
+
+---
+
+## 1. Executive Summary
+
+This report documents a full attack chain simulation against target host `{{ target_ip }}`
+from attacker `{{ attacker_ip }}`. The attack leveraged {{ techniques | length }} MITRE ATT&CK
+techniques across {{ phases | length }} kill chain phases, completing in
+{{ (attack_duration_s / 60) | round(1) }} minutes.
+
+**Phases covered:** {{ phases | join(' → ') }}
+
+---
+
+## 2. Attack Chain Analysis
+
+### Entry Point
+
+The attacker exploited **CVE-2011-2523** (vsftpd 2.3.4 backdoor, CVSS 10.0).
+
+```
+Attack Vector:
+  [Attacker: {{ attacker_ip }}]
+    ↓  Nmap port scan (-sS -sV -O -p-)
+    ↓  Identified vsftpd 2.3.4 on port 21
+    ↓  Metasploit: exploit/unix/ftp/vsftpd_234_backdoor
+    ↓  Backdoor shell on port 6200
+  [Target: {{ target_ip }}]
+    ↓  LinPEAS enumeration → SUID python3 found
+    ↓  GTFOBins: python3 -c 'import os; os.setuid(0); os.system("/bin/bash")'
+    ↓  Root shell established
+    ↓  Cron backdoor + SSH authorized_key planted
+    ↓  DNS + HTTP data exfiltration
+```
+
+---
+
+## 3. Phase-by-Phase Timeline
+
+{% for pw in phase_windows %}
+### {{ pw.phase }} ({{ pw.primary_technique }})
+
+| Field | Value |
+|-------|-------|
+| Start | {{ pw.first_seen }} |
+| End   | {{ pw.last_seen }} |
+| Events | {{ pw.event_count }} |
+| Primary Technique | `{{ pw.primary_technique }}` |
+| Attacker IP | {{ pw.attacker_ip or 'N/A' }} |
+
+{% endfor %}
+
+---
+
+## 4. Indicators of Compromise (IOCs)
+
+### Attacker IPs
+
+| IP Address | Connection Count | Role | AbuseIPDB Score |
+|-----------|-----------------|------|----------------|
+{% for ip in attacker_ips %}
+| `{{ ip.ip }}` | {{ ip.connection_count }} | {{ ip.role }} | {{ ip.reputation.get('abuseipdb', {}).get('confidence_score', 'N/A') }} |
+{% else %}
+| No attacker IPs recorded | | | |
+{% endfor %}
+
+### MITRE ATT&CK Techniques Observed
+
+| Technique ID | Tactic | Evidence |
+|-------------|--------|---------|
+{% for ttp in ttps %}
+| `{{ ttp.technique_id }}` | {{ ttp.tactic }} | {{ ttp.evidence_description[:80] }}... |
+{% else %}
+| No TTP data available | | |
+{% endfor %}
+
+---
+
+## 5. Detection Coverage
+
+| Technique | Detected? | Detection Source | Time-to-Detect |
+|-----------|-----------|-----------------|----------------|
+{% for ttp in ttps %}
+| `{{ ttp.technique_id }}` | {% if ttp %}✅ Yes{% else %}❌ No{% endif %} | Sigma / Suricata | TBD |
+{% endfor %}
+
+### Sigma Rules Coverage
+
+9 Sigma rules were written for this simulation, covering all major attack phases:
+
+```
+T1046  — Network Port Scan Detection
+T1190  — vsftpd 2.3.4 Backdoor Activation
+T1059  — Shell Spawned from Non-Interactive Parent
+T1548  — SUID Binary Abuse (GTFOBins)
+T1053  — New Cron Job Added
+T1048  — DNS-Based Data Exfiltration
+T1041  — HTTP POST Exfiltration
+T1021  — SSH Authorized Keys Modified
+T1078  — Credential Reuse (SSH Lateral Movement)
+```
+
+Each Sigma rule includes:
+- Technique ID and tactic
+- Detection logic
+- False positive considerations
+- Splunk SPL translation
+
+---
+
+## 6. Evidence Inventory
+
+All artifacts have been packaged into `evidence_*.zip` with SHA-256 verification.
+
+| Artifact | Description |
+|----------|-------------|
+| `attack_events.ndjson` | Ground-truth Metasploit event log |
+| `timeline.json` | Correlated incident timeline |
+| `timeline.html` | Interactive vis.js timeline (browser-viewable) |
+| `ioc_report.json` | Extracted IOCs with threat intel enrichment |
+| `correlation_report.json` | SIEM alert correlation output |
+| `mitre_layer.json` | ATT&CK Navigator heatmap layer |
+| `iocs.stix.json` | STIX 2.1 threat intelligence bundle |
+| `*.pcap` | Raw network packet capture |
+| `chain_of_custody.txt` | SHA-256 hash manifest |
+
+---
+
+## 7. Remediation Checklist
+
+- [ ] Patch vsftpd to 2.3.5+ or replace with OpenSSH SFTP
+- [ ] Remove SUID bit from python3: `chmod u-s /usr/bin/python3`
+- [ ] Remove sudo NOPASSWD entry for `find` from /etc/sudoers
+- [ ] Audit and remove malicious crontab entries for user `victim` and `root`
+- [ ] Remove attacker SSH key from `/root/.ssh/authorized_keys`
+- [ ] Rotate all credentials found in `/etc/shadow`, bash history, .env files
+- [ ] Update Apache to 2.4.50+ (CVE-2021-41773 patch)
+- [ ] Block attacker IP `{{ attacker_ip }}` at perimeter
+- [ ] Enable auditd for ongoing syscall monitoring
+- [ ] Deploy file integrity monitoring (FIM) on `/root/.ssh/`, crontabs
+- [ ] Enable ELK alerting for all 9 Sigma rules
+
+---
+
+*Report generated automatically by the SOC Investigation Simulation — {{ generated_at }}*

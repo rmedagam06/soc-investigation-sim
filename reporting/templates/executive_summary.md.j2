@@ -1,0 +1,55 @@
+# Incident Executive Summary
+
+**Classification:** TLP:AMBER — For authorized personnel only
+**Report Date:** {{ generated_at }}
+**Incident Type:** Full Kill Chain Attack Simulation
+
+---
+
+## What Happened
+
+A simulated threat actor gained unauthorized access to a vulnerable Linux server
+(`{{ target_ip }}`) through a known vulnerability in vsftpd 2.3.4 (CVE-2011-2523).
+The attacker, operating from `{{ attacker_ip }}`, executed a complete attack chain
+spanning {{ phases | length }} distinct phases of the MITRE ATT&CK framework.
+
+## Key Facts
+
+| Field | Value |
+|-------|-------|
+| Attack Start | {{ phase_windows[0].first_seen if phase_windows else 'N/A' }} |
+| Attack End | {{ phase_windows[-1].last_seen if phase_windows else 'N/A' }} |
+| Duration | {{ (attack_duration_s / 60) | round(1) }} minutes |
+| Attacker IP | {{ attacker_ip }} |
+| Target IP | {{ target_ip }} |
+| Techniques Used | {{ techniques | length }} MITRE ATT&CK techniques |
+| Phases Observed | {{ phases | join(' → ') }} |
+
+## Impact Assessment
+
+The attacker achieved the following outcomes:
+
+{% for phase in phase_windows %}
+- **{{ phase.phase }}** ({{ phase.primary_technique }}): {{ phase.event_count }} events recorded
+{% endfor %}
+
+## Immediate Recommendations
+
+1. **Patch vsftpd** — Upgrade to 2.3.5 or later immediately. CVE-2011-2523 has a CVSS score of 10.0.
+2. **Remove SUID from python3** — This is the escalation vector. Run: `chmod u-s /usr/bin/python3`
+3. **Audit cron tables** — Check all user crontabs for beacon/curl patterns.
+4. **Rotate SSH keys** — The attacker planted an authorized_key backdoor in `/root/.ssh/`.
+5. **Block attacker IP** — Add `{{ attacker_ip }}` to perimeter firewall deny list.
+6. **Preserve evidence** — The evidence package (`evidence_*.zip`) should be retained for 90 days.
+
+## Detection Summary
+
+{% if ttps %}
+The detection layer (Suricata + Zeek + Sigma rules) identified {{ ttps | length }} of
+{{ techniques | length }} techniques used. See the Technical Report for per-technique analysis.
+{% else %}
+Detection data not yet available — run the alert correlator after SIEM ingestion completes.
+{% endif %}
+
+---
+*Generated automatically by the SOC Investigation Simulation — {{ generated_at }}*
